@@ -1,0 +1,109 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  typecheck-lint-build:
+    name: Typecheck, lint, and build
+    runs-on: ubuntu-latest
+    env:
+      # Placeholder keys are enough for `next build` (routes are dynamic; no
+      # Clerk backend is contacted during static generation).
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_ci_placeholder
+      CLERK_SECRET_KEY: sk_test_ci_placeholder
+      NEXT_PUBLIC_SITE_URL: http://127.0.0.1:3000
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: TypeScript check
+        run: pnpm typecheck
+      - name: ESLint
+        run: pnpm lint
+      - name: Next.js build
+        run: pnpm build
+
+  unit-tests:
+    name: Unit tests (Vitest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+
+  pdf2word-structure:
+    name: PDF->Word structure check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pymupdf==1.28.2 python-docx==1.2.0
+      - run: python3 tests/pdf2word/check.py
+
+  office-conversions:
+    name: PDF->Excel/PowerPoint structure check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pymupdf==1.28.2 openpyxl==3.1.5 python-pptx==1.0.2
+      - run: python3 tests/office-conversions/check.py
+
+  baseline-pixels:
+    name: Baseline pixel renderer (Option B)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node tests/baseline/render-check.mjs
+
+  redact-pixel:
+    name: Redact pixel test (Playwright)
+    runs-on: ubuntu-latest
+    env:
+      # Real Clerk test keys via repo secrets. The app's clerkMiddleware needs a
+      # reachable Clerk backend, so a fake key cannot run in CI. When the
+      # secrets are absent, the job skips. Add CLERK_PUBLISHABLE_KEY /
+      # CLERK_SECRET_KEY to run it.
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.CLERK_PUBLISHABLE_KEY }}
+      CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+      NEXT_PUBLIC_SITE_URL: http://127.0.0.1:3000
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Redact pixel test (skips without Clerk secrets)
+        run: |
+          if [ -z "$NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY" ] || [ -z "$CLERK_SECRET_KEY" ]; then
+            echo "Skipping redact pixel test: CLERK secrets are not configured."
+            exit 0
+          fi
+          pnpm exec playwright test tests/redact-pixel.spec.ts
