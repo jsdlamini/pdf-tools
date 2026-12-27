@@ -20,7 +20,7 @@ export default function ShareButton({
 }: ShareButtonProps) {
   const [copied, setCopied] = useState(false);
 
-  const baseUrl = "https://pdf.idealsoftwaresolutions.com";
+  const baseUrl = "https://pdf.spanway.si";
   const shareUrl = toolSlug
     ? `${baseUrl}/tools/${toolSlug}`
     : baseUrl;
