@@ -1,6 +1,6 @@
 services:
   # PDF tools app. Keeps the original container name + port so the existing
-  # nginx-proxy route (pdf.idealsoftwaresolutions.com -> "pdf-saas") is
+  # nginx-proxy route (pdf.spanway.si -> "pdf-saas") is
   # untouched. No database access: all tools work in-browser or via subprocess.
   tools:
     image: ${TOOLS_IMAGE:-wiserfiles-tools:local}
@@ -11,7 +11,7 @@ services:
         # Passed into the build so next build can inline it into the client bundle.
         # Compose substitutes this from the project .env file.
         NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:-}
-        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://pdf.idealsoftwaresolutions.com}
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://pdf.spanway.si}
     container_name: pdf-saas
     restart: unless-stopped
     # Non-root runtime; the Dockerfile sets USER app.
@@ -33,14 +33,14 @@ services:
       PORT: 3000
       HOSTNAME: 0.0.0.0
       NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:-}
-      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://pdf.idealsoftwaresolutions.com}
+      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://pdf.spanway.si}
       CLERK_SECRET_KEY: ${CLERK_SECRET_KEY:-}
     networks:
       - webnet
 
 networks:
   # Shared external network (created outside this project). nginx-proxy lives
-  # here and reverse-proxies pdf.idealsoftwaresolutions.com to the "pdf-saas"
+  # here and reverse-proxies pdf.spanway.si to the "pdf-saas"
   # container by name, so the tools service MUST join it.
   webnet:
     external: true
